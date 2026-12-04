@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ca1-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="52%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="ca1-gold" x1="28" y1="14" x2="36" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="ca1-sheen" x1="32" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Nền bo góc -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ca1-bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5"/>
+  <path d="M18 4H46C53.732 4 60 10.268 60 18V28C49 23 39 21 32 21C25 21 15 23 4 28V18C4 10.268 10.268 4 18 4Z" fill="url(#ca1-sheen)"/>
+  <!-- Khiên bảo vệ CAND -->
+  <path d="M32 10.5L49 16.8V31.2C49 41.8 41.2 49.4 32 53.2C22.8 49.4 15 41.8 15 31.2V16.8L32 10.5Z" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Ngôi sao vàng -->
+  <path d="M32 15.2L33.75 19.35L38.25 19.75L34.85 22.7L35.85 27.1L32 24.75L28.15 27.1L29.15 22.7L25.75 19.75L30.25 19.35L32 15.2Z" fill="url(#ca1-gold)"/>
+  <!-- Mũ cử nhân tri thức -->
+  <path d="M20.5 32.8L32 27.5L43.5 32.8L32 38.1L20.5 32.8Z" fill="#ffffff"/>
+  <path d="M24.8 35.8V41.2C24.8 43.1 28 45 32 45C36 45 39.2 43.1 39.2 41.2V35.8L32 39.1L24.8 35.8Z" fill="#ffffff" fill-opacity="0.92"/>
+  <path d="M41.8 33.8V39.6" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="41.8" cy="40.5" r="1.4" fill="#fde047"/>
+</svg>

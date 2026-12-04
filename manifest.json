@@ -1,12 +1,12 @@
 {
-  "name": "Luyện thi VB2 — CA2027",
-  "short_name": "VB2 CA",
-  "description": "Mô phỏng thi trắc nghiệm VB2 trên máy tính — Bộ Công An 2027",
+  "name": "CA1 PREP — Ôn thi VB2 Công An",
+  "short_name": "CA1 PREP",
+  "description": "Cổng ôn thi và mô phỏng thi Văn bằng 2 Bộ Công An — CA1",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1f3350",
-  "theme_color": "#1f3350",
+  "background_color": "#eef4fb",
+  "theme_color": "#059669",
   "lang": "vi",
   "icons": [
     {

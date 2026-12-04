@@ -246,20 +246,26 @@
   }
   const isCorrect = it => isAnswered(it) && check(it, S.answers[it.no]);
 
+  const SVG_MOON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const SVG_SUN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+
   function applyPrefs() {
     document.body.classList.toggle('dark', !!S.dark);
     document.documentElement.style.setProperty('--fs', S.fs + 'px');
     VnIme.mode = S.imeMode;
     document.querySelectorAll('[data-act="dark"]').forEach(btn => {
-      if (btn.classList.contains('tb-btn')) {
-        btn.textContent = S.dark ? '☀ Sáng' : '☾ Tối';
+      if (btn.classList.contains('app-icon-btn')) {
+        btn.innerHTML = S.dark ? SVG_SUN : SVG_MOON;
         btn.title = S.dark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối';
       } else {
         btn.textContent = S.dark ? '☀ Sáng' : '☾ Tối';
+        btn.title = S.dark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối';
       }
     });
     const fsVal = document.getElementById('dash-fs-val');
     if (fsVal) fsVal.textContent = S.fs + 'px';
+    const modalFsVal = document.getElementById('modal-fs-val');
+    if (modalFsVal) modalFsVal.textContent = S.fs + 'px';
     document.querySelectorAll('[data-act="fs-down"]').forEach(btn => { btn.disabled = S.fs <= 12; });
     document.querySelectorAll('[data-act="fs-up"]').forEach(btn => { btn.disabled = S.fs >= 22; });
   }
@@ -333,6 +339,11 @@
         </div>
       </div>`;
     modalRoot.onclick = e => {
+      const mAct = e.target.closest('[data-act]');
+      if (mAct && actions[mAct.dataset.act]) {
+        actions[mAct.dataset.act](mAct);
+        return;
+      }
       if (e.target.closest('[data-ok]')) {
         const note = modalRoot.querySelector('#report-note');
         const val = note ? note.value : undefined;
@@ -394,147 +405,419 @@
   }
 
   // ---------- Màn hình ----------
+  let dashMode = 'exam'; // 'exam' | 'speed' | 'topic' | 'library' | 'study'
+  let dashSpeedSec = 30;
+  let dashTopicId = TOP.order[0] || 'vt';
+  let returnScreen = 'login';
+
+  function syncDashInputs() {
+    const nameEl = document.getElementById('name');
+    const examEl = document.getElementById('exam');
+    const sbdEl = document.getElementById('sbd');
+    const pinEl = document.getElementById('pin');
+    if (examEl && examEl.value) {
+      S.examId = examEl.value;
+    }
+    if (nameEl || sbdEl || pinEl) {
+      const prev = S.profile || {};
+      S.profile = {
+        name: nameEl ? nameEl.value : (prev.name || ''),
+        sbd: sbdEl ? sbdEl.value : (prev.sbd || ''),
+        pin: pinEl ? pinEl.value : (prev.pin || '')
+      };
+    }
+  }
+
+  function brandLogoSvg() {
+    return `<svg class="brand-logo-svg" width="44" height="44" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ca1-hdr-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#34d399"/>
+          <stop offset="52%" stop-color="#10b981"/>
+          <stop offset="100%" stop-color="#047857"/>
+        </linearGradient>
+        <linearGradient id="ca1-hdr-gold" x1="28" y1="14" x2="36" y2="26" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="100%" stop-color="#f59e0b"/>
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ca1-hdr-bg)"/>
+      <rect x="3" y="3" width="58" height="58" rx="15" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5"/>
+      <path d="M32 10.5L49 16.8V31.2C49 41.8 41.2 49.4 32 53.2C22.8 49.4 15 41.8 15 31.2V16.8L32 10.5Z" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M32 15.2L33.75 19.35L38.25 19.75L34.85 22.7L35.85 27.1L32 24.75L28.15 27.1L29.15 22.7L25.75 19.75L30.25 19.35L32 15.2Z" fill="url(#ca1-hdr-gold)"/>
+      <path d="M20.5 32.8L32 27.5L43.5 32.8L32 38.1L20.5 32.8Z" fill="#ffffff"/>
+      <path d="M24.8 35.8V41.2C24.8 43.1 28 45 32 45C36 45 39.2 43.1 39.2 41.2V35.8L32 39.1L24.8 35.8Z" fill="#ffffff" fill-opacity="0.92"/>
+      <path d="M41.8 33.8V39.6" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="41.8" cy="40.5" r="1.4" fill="#fde047"/>
+    </svg>`;
+  }
+
   function viewLogin() {
-    if (!EXAMS.length) return '<div class="dash-wrap"><div class="dash-card">Chưa có đề nào. Hãy thêm file đề vào thư mục <b>data/</b>.</div></div>';
+    if (!EXAMS.length) return '<div class="app-shell"><div class="app-card">Chưa có đề nào. Hãy thêm file đề vào thư mục <b>data/</b>.</div></div>';
     const last = S.profile || {};
     const savedName = last.name && last.name !== 'Thí sinh luyện tập' ? last.name : '';
-    return `
-      <div class="dash-wrap">
-        <!-- Header Dashboard -->
-        <header class="dash-header">
-          <div class="dash-brand">
-            <h1 class="dash-title">CỔNG ÔN THI VĂN BẰNG 2 — CA1</h1>
-          </div>
-          <div class="dash-top-actions">
-            <button class="dash-pill-btn dash-theme-toggle" type="button" data-act="dark" title="Chuyển chế độ Sáng / Tối">
-              ${S.dark ? '☀ Sáng' : '☾ Tối'}
-            </button>
-            <div class="dash-fs-group" role="group" aria-label="Chỉnh cỡ chữ">
-              <button class="dash-fs-btn" type="button" data-act="fs-down" title="Thu nhỏ chữ" ${S.fs <= 12 ? 'disabled' : ''}>A−</button>
-              <span class="dash-fs-val" id="dash-fs-val">${S.fs}px</span>
-              <button class="dash-fs-btn" type="button" data-act="fs-up" title="Phóng to chữ" ${S.fs >= 22 ? 'disabled' : ''}>A+</button>
+    const wrongN = wrongCount();
+    const st = loadStats();
+    const hist = history();
+    const doneIds = new Set();
+    hist.forEach(h => {
+      const id = h.examId || (h.title && h.title.includes('Đề số') ? 'ca1-so-' + (h.title.match(/Đề số (\d+)/) || ['', '01'])[1] : null);
+      if (id && id !== MIX_ID) doneIds.add(id);
+    });
+    const doneExams = doneIds.size;
+    const totalDone = Object.values(st.topics || {}).reduce((s, t) => s + (t[1] || 0), 0);
+    const totalRight = Object.values(st.topics || {}).reduce((s, t) => s + (t[0] || 0), 0);
+    const accPct = totalDone ? Math.round(100 * totalRight / totalDone) : null;
+
+    const ex0 = EXAMS[0];
+    const mcqN = ex0 ? ex0.mcq.length : 35;
+    const grpN = ex0 ? ex0.groups.reduce((n, g) => n + g.questions.length, 0) : 9;
+    const shortN = ex0 ? ex0.short.length : 6;
+    const totalQ = (ex0 ? (mcqN + grpN + shortN) : 50) + 1;
+    const bankTotal = Object.keys(REF).length;
+
+    const checkIcon = '<span class="tile-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>';
+
+    // Nội dung card trắng CHẾ ĐỘ ĐANG CHỌN theo dashMode
+    const modeMeta = {
+      exam: {
+        cls: 'badge-red',
+        badge: `CA1 · ${totalQ} câu`,
+        title: `Thi Thử Chuẩn CA1 (${(ex0 ? ex0.essayMinutes + ex0.testMinutes : 150)} Phút)`,
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>'
+      },
+      speed: {
+        cls: 'badge-blue',
+        badge: `${dashSpeedSec}s / câu`,
+        title: 'Luyện Tốc Độ Liên Hoàn',
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+      },
+      topic: {
+        cls: 'badge-amber',
+        badge: `${TOP.order.length} chuyên đề`,
+        title: 'Luyện Chuyên Đề & Sổ Câu Sai',
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>'
+      },
+      library: {
+        cls: 'badge-green',
+        badge: `${doneExams}/${EXAMS.length} đề`,
+        title: `Thư Viện ${EXAMS.length} Đề Thi CA1`,
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+      },
+      study: {
+        cls: 'badge-purple',
+        badge: 'Toán & Văn',
+        title: 'Học Tập & Ôn Luyện Trọng Tâm',
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'
+      }
+    }[dashMode] || {};
+
+    let panelBody = '';
+    if (dashMode === 'exam') {
+      panelBody = `
+        <form id="login-form" autocomplete="off">
+          <div class="app-field">
+            <label for="exam">Chọn đề thi hệ thống</label>
+            <div class="input-icon-wrap">
+              <span class="input-ico" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </span>
+              <select id="exam" class="app-control">
+                <option value="${MIX_ID}" ${S.examId === MIX_ID ? 'selected' : ''}>★ Đề trộn ngẫu nhiên (Chuẩn ma trận CA1)</option>
+                ${EXAMS.map(e => `<option value="${esc(e.id)}" ${e.id === S.examId ? 'selected' : ''}>${esc(e.title)}</option>`).join('')}
+              </select>
             </div>
+          </div>
+
+          <div class="app-field">
+            <label for="name">Họ và tên thí sinh</label>
+            <div class="input-icon-wrap">
+              <span class="input-ico" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <input id="name" class="app-control" spellcheck="false" placeholder="Thí sinh luyện tập" value="${esc(savedName)}">
+            </div>
+          </div>
+
+          <details class="sbd-details">
+            <summary>Tùy chọn: Nhập SBD & Mã PIN bảo mật</summary>
+            <div class="sbd-pin-grid">
+              <div class="field">
+                <label for="sbd">Số báo danh (SBD)</label>
+                <input id="sbd" class="app-control plain" spellcheck="false" placeholder="Mặc định tự sinh" value="${esc(last.sbd || '')}">
+              </div>
+              <div class="field">
+                <label for="pin">Mã PIN phòng thi</label>
+                <input id="pin" type="password" class="app-control plain" placeholder="Mặc định: 123456" value="${esc(last.pin || '')}">
+              </div>
+            </div>
+          </details>
+          <div class="error" id="login-err"></div>
+
+          <button class="btn-cta btn-cta-emerald" type="submit">
+            <span>VÀO THI CHUẨN CA1</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+
+          <div class="exam-rounds-grid">
+            <div class="round-chip"><small>Phần 1</small><b>NLXH 500 chữ</b></div>
+            <div class="round-chip"><small>Phần 2A</small><b>TN (${mcqN} câu)</b></div>
+            <div class="round-chip"><small>Phần 2B</small><b>Nhóm (${grpN} câu)</b></div>
+            <div class="round-chip"><small>Phần 2C</small><b>TL ngắn (${shortN} câu)</b></div>
+          </div>
+        </form>`;
+    } else if (dashMode === 'speed') {
+      panelBody = `
+        <div class="app-field">
+          <label>Chọn thời gian đếm ngược mỗi câu</label>
+          <div class="speed-pills-grid">
+            ${[15, 30, 45, 60].map(sec => `
+              <button type="button" class="speed-sec-pill ${dashSpeedSec === sec ? 'active' : ''}" data-speed-sec="${sec}">
+                <b>${sec}s</b>
+                <span>${sec === 30 ? 'Chuẩn' : sec < 30 ? 'Siêu tốc' : 'Suy luận'}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="speed-mode-features">
+          <div class="round-chip"><small>Ngân hàng</small><b>${bankTotal} câu hỏi</b></div>
+          <div class="round-chip"><small>Xem đáp án</small><b>Dừng đọc giải</b></div>
+          <div class="round-chip"><small>Phím tắt</small><b>A-D / Enter</b></div>
+        </div>
+        <button class="btn-cta btn-cta-blue" type="button" data-act="speed-start">
+          <span>BẮT ĐẦU LUYỆN TỐC ĐỘ (${dashSpeedSec}S)</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>`;
+    } else if (dashMode === 'topic') {
+      panelBody = `
+        <div class="app-field">
+          <label for="dash-topic-select">Chọn nhanh chuyên đề Toán cao cấp</label>
+          <div class="input-icon-wrap">
+            <span class="input-ico" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/></svg>
+            </span>
+            <select id="dash-topic-select" class="app-control">
+              ${TOP.order.map(id => `<option value="${id}" ${dashTopicId === id ? 'selected' : ''}>${esc(topicName(id))}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="panel-actions-stack">
+          <button class="btn-cta btn-cta-amber" type="button" data-act="dash-start-topic">
+            <span>LUYỆN 20 CÂU CHUYÊN ĐỀ NÀY</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+          <div class="panel-sub-actions">
+            <button class="btn-soft-outline" type="button" data-act="open-stats">Bảng 12 chuyên đề</button>
+            ${wrongN
+              ? `<button class="btn-soft-danger" type="button" data-act="p-wrong">Ôn ${wrongN} câu sai</button>`
+              : `<button class="btn-soft-outline" type="button" data-act="dash-mix-start">Trộn 20 câu ngẫu nhiên</button>`}
+          </div>
+        </div>`;
+    } else if (dashMode === 'library') {
+      const libPct = Math.round((doneExams * 100) / (EXAMS.length || 1));
+      panelBody = `
+        <div class="lib-progress-box">
+          <div class="lib-progress-head">
+            <span>Tiến độ hoàn thành bộ đề</span>
+            <b>${doneExams} / ${EXAMS.length} đề (${libPct}%)</b>
+          </div>
+          <div class="lib-progress-track"><div class="lib-progress-fill" style="width:${libPct}%"></div></div>
+        </div>
+        <div class="panel-actions-stack">
+          <button class="btn-cta btn-cta-emerald" type="button" data-act="open-exams">
+            <span>MỞ THƯ VIỆN ${EXAMS.length} ĐỀ THI</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+          <button class="btn-soft-outline" type="button" data-act="open-stats">Xem lịch sử & thống kê điểm</button>
+        </div>`;
+    } else if (dashMode === 'study') {
+      panelBody = `
+        <div class="study-links-list">
+          <button type="button" class="study-link-card" data-act="open-theory">
+            <span class="study-link-ico ico-blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+            <span class="study-link-body">
+              <b>Cẩm Nang Lý Thuyết & Công Thức Toán CA1</b>
+              <small>12 chuyên đề, công thức trọng tâm & bài tập vận dụng cao</small>
+            </span>
+            <span class="study-link-arr">›</span>
+          </button>
+          <button type="button" class="study-link-card" data-act="open-essays">
+            <span class="study-link-ico ico-purple">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </span>
+            <span class="study-link-body">
+              <b>Sổ Tay Nghị Luận Xã Hội 500 Chữ</b>
+              <small>Mẫu mở/kết bài, dẫn chứng Báo CAND & Studio bấm giờ viết</small>
+            </span>
+            <span class="study-link-arr">›</span>
+          </button>
+        </div>`;
+    }
+
+    return `
+      <div class="app-shell">
+        <!-- Header Bar -->
+        <header class="app-topbar">
+          <div class="app-brand">
+            ${brandLogoSvg()}
+            <div class="app-brand-text">
+              <div class="app-brand-name">CA1 <span>PREP</span></div>
+              <div class="app-brand-sub">VĂN BẰNG 2 — CÔNG AN</div>
+            </div>
+          </div>
+          <div class="app-top-tools">
+            <button class="app-icon-btn" type="button" data-act="dark" title="${S.dark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}" aria-label="Đổi giao diện Sáng/Tối">
+              ${S.dark ? SVG_SUN : SVG_MOON}
+            </button>
+            <button class="app-icon-btn" type="button" data-act="quick-search" title="Tìm kiếm công thức & lý thuyết" aria-label="Tìm kiếm lý thuyết">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
+            <button class="app-icon-btn" type="button" data-act="open-stats" title="${wrongN ? `Có ${wrongN} câu sai cần ôn` : 'Thống kê & Sổ câu sai'}" aria-label="Sổ câu sai và thống kê">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              ${wrongN ? `<span class="icon-badge">${wrongN > 99 ? '99+' : wrongN}</span>` : ''}
+            </button>
+            <button class="app-icon-btn" type="button" data-act="open-settings" title="Cài đặt hiển thị & phòng thi" aria-label="Cài đặt">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
           </div>
         </header>
 
-        <!-- Khối 1: PHÒNG THI CHUẨN CA1 (Hero Card) -->
-        <section class="dash-hero-card">
-          <form id="login-form" autocomplete="off">
-            <div class="hero-card-head">
-              <div class="hero-card-badge">THI THỬ CHUẨN CA1 (150 PHÚT)</div>
-            </div>
-            
-            <div class="hero-body">
-              <div class="hero-inputs">
-                <div class="hero-field">
-                  <label for="exam">Chọn đề thi</label>
-                  <select id="exam" class="dash-select">
-                    <option value="${MIX_ID}" ${S.examId === MIX_ID ? 'selected' : ''}>★ Đề trộn ngẫu nhiên (Chuẩn ma trận CA1)</option>
-                    ${EXAMS.map(e => `<option value="${esc(e.id)}" ${e.id === S.examId ? 'selected' : ''}>${esc(e.title)}</option>`).join('')}
-                  </select>
+        <!-- Main Responsive Grid -->
+        <div class="app-main-grid">
+          <div class="app-left-col">
+            <!-- 2x2 Mode Tiles -->
+            <div class="mode-grid">
+              <button type="button" class="mode-tile tile-red ${dashMode === 'exam' ? 'active' : ''}" data-dash-mode="exam">
+                ${dashMode === 'exam' ? checkIcon : ''}
+                <div class="tile-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
                 </div>
-                
-                <div class="hero-field">
-                  <label for="name">Họ và tên thí sinh</label>
-                  <input id="name" class="dash-input" spellcheck="false" placeholder="Ví dụ: Thí sinh luyện tập" value="${esc(savedName)}">
+                <div class="tile-title">Thi thử</div>
+                <div class="tile-pills">
+                  <span>Chuẩn CA1</span>
+                  <span>150 phút</span>
                 </div>
-              </div>
+              </button>
 
-              <details class="hero-sbd-details">
-                <summary>Tùy chọn: Nhập SBD & PIN</summary>
-                <div class="sbd-pin-grid">
-                  <div class="field">
-                    <label for="sbd">Số báo danh (SBD)</label>
-                    <input id="sbd" class="dash-input" spellcheck="false" placeholder="Mặc định tự sinh" value="${esc(last.sbd || '')}">
-                  </div>
-                  <div class="field">
-                    <label for="pin">Mã PIN phòng thi</label>
-                    <input id="pin" type="password" class="dash-input" placeholder="Mặc định: 123456" value="${esc(last.pin || '')}">
+              <button type="button" class="mode-tile tile-blue ${dashMode === 'speed' ? 'active' : ''}" data-dash-mode="speed">
+                ${dashMode === 'speed' ? checkIcon : ''}
+                <div class="tile-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                </div>
+                <div class="tile-title">Luyện tốc độ</div>
+                <div class="tile-pills">
+                  <span>Liên hoàn</span>
+                  <span>${dashSpeedSec}s/câu</span>
+                </div>
+              </button>
+
+              <button type="button" class="mode-tile tile-amber ${dashMode === 'topic' ? 'active' : ''}" data-dash-mode="topic">
+                ${dashMode === 'topic' ? checkIcon : ''}
+                <div class="tile-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                </div>
+                <div class="tile-title">Chuyên đề</div>
+                <div class="tile-pills">
+                  <span>${wrongN ? wrongN + ' câu sai' : 'Sổ sai sạch'}</span>
+                  <span>${wrongN ? 'Cần ôn' : '12 chủ đề'}</span>
+                </div>
+              </button>
+
+              <button type="button" class="mode-tile tile-green ${dashMode === 'library' ? 'active' : ''}" data-dash-mode="library">
+                ${dashMode === 'library' ? checkIcon : ''}
+                <div class="tile-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                </div>
+                <div class="tile-title">Thư viện</div>
+                <div class="tile-pills">
+                  <span>${EXAMS.length} đề thi</span>
+                  <span>${doneExams} đã làm</span>
+                </div>
+              </button>
+            </div>
+
+            <!-- Purple Banner: Học tập & Ôn luyện -->
+            <button type="button" class="study-banner ${dashMode === 'study' ? 'active' : ''}" data-dash-mode="study">
+              <div class="study-banner-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              </div>
+              <div class="study-banner-text">
+                <b>Học tập & Ôn luyện</b>
+                <span>Cẩm nang Toán & Sổ tay NLXH 500 chữ</span>
+              </div>
+              <span class="study-banner-arrow" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+          </div>
+
+          <!-- Active Mode White Card -->
+          <div class="app-right-col">
+            <section class="active-mode-card" id="active-mode-card">
+              <div class="active-mode-head">
+                <div class="active-mode-title-wrap">
+                  <span class="active-mode-ico ${modeMeta.cls}">${modeMeta.icon}</span>
+                  <div>
+                    <div class="active-mode-eyebrow">CHẾ ĐỘ ĐANG CHỌN</div>
+                    <h2 class="active-mode-title">${modeMeta.title}</h2>
                   </div>
                 </div>
-              </details>
-              <div class="error" id="login-err"></div>
-
-              <div class="hero-actions">
-                <button class="btn-hero-start" type="submit">
-                  <span class="btn-hero-text">VÀO THI CHUẨN CA1 →</span>
-                </button>
-                <button class="btn-hero-secondary" type="button" data-act="open-exams">
-                  Thư viện 32 đề thi
-                </button>
+                <span class="active-mode-pill">${modeMeta.badge}</span>
               </div>
+              ${panelBody}
+            </section>
+          </div>
+        </div>
+
+        <!-- Bottom Progress Card -->
+        <section class="rank-summary-card">
+          <div class="rank-summary-left">
+            <div class="rank-trophy-ico" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
             </div>
-          </form>
+            <div>
+              <div class="rank-title">Tiến độ luyện tập</div>
+              <div class="rank-sub">${totalDone ? `Đã giải ${totalDone} câu (đúng ${accPct}%) · ${doneExams}/${EXAMS.length} đề` : `Chưa hoàn thành lượt luyện tập (${doneExams}/${EXAMS.length} đề)`}</div>
+            </div>
+          </div>
+          <button type="button" class="rank-btn" data-act="open-stats">Xem chi tiết</button>
         </section>
 
-        <!-- Khối 2: HAI KHỐI LUYỆN TẬP -->
-        <div class="dash-grid-2">
-          <!-- Card Luyện Liên Hoàn -->
-          <div class="dash-card card-speed">
-            <div class="dash-card-badge badge-speed">TỐC ĐỘ</div>
-            <h3>Luyện Tốc Độ Liên Hoàn</h3>
-            
-            <div class="dash-card-controls">
-              <label for="speed-limit">Thời gian mỗi câu:</label>
-              <div class="speed-controls-row">
-                <select id="speed-limit" class="dash-select" aria-label="Thời gian cho mỗi câu">
-                  <option value="15">15 giây / câu</option>
-                  <option value="30" selected>30 giây / câu (Chuẩn)</option>
-                  <option value="45">45 giây / câu</option>
-                  <option value="60">60 giây / câu</option>
-                </select>
-                <button class="btn-start btn-speed-cta" type="button" data-act="speed-start">
-                  Bắt đầu →
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Luyện Chuyên Đề & Sổ Sai -->
-          <div class="dash-card card-topic">
-            <div class="dash-card-badge badge-topic">CHUYÊN ĐỀ</div>
-            <h3>Luyện Chuyên Đề & Sổ Sai</h3>
-            
-            <div class="dash-topic-status">
-              ${wrongCount() 
-                ? `<span class="badge-wrong-alert">Có <b>${wrongCount()}</b> câu sai cần ôn lại</span>` 
-                : `<span class="badge-clean-alert">Sổ câu sai sạch</span>`}
-              <span class="badge-bank-count">12 chuyên đề</span>
-            </div>
-
-            <div class="dash-topic-actions">
-              <button class="btn-start btn-topic-cta" type="button" data-act="open-stats">
-                Luyện chuyên đề
-              </button>
-              ${wrongCount() ? `
-                <button class="btn-wrong-cta" type="button" data-act="p-wrong">
-                  Làm lại câu sai
-                </button>
-              ` : ''}
-            </div>
-          </div>
-        </div>
-
-        <!-- Khối 3: TỦ SÁCH TÀI LIỆU -->
-        <div class="section-title" style="margin:12px 0 10px; font-size:13.5px; font-weight:700; color:var(--muted); letter-spacing:.5px">TÀI LIỆU ÔN TẬP</div>
-
-        <div class="dash-grid-2">
-          <!-- Card Cẩm nang Toán -->
-          <div class="dash-card card-resource" data-act="open-theory">
-            <div class="resource-content">
-              <h4>Cẩm Nang Lý Thuyết & Công Thức Toán CA1</h4>
-              <div class="resource-link">Xem cẩm nang →</div>
-            </div>
-          </div>
-
-          <!-- Card Cẩm nang NLXH -->
-          <div class="dash-card card-resource" data-act="open-essays">
-            <div class="resource-content">
-              <h4>Sổ Tay Nghị Luận Xã Hội 500 Chữ</h4>
-              <div class="resource-link">Xem sổ tay →</div>
-            </div>
-          </div>
-        </div>
+        <!-- Bottom Navigation Bar (Mobile App Feel) -->
+        <nav class="app-bottom-nav" aria-label="Điều hướng nhanh">
+          <button type="button" class="app-nav-item ${dashMode === 'exam' ? 'active' : ''}" data-dash-mode="exam">
+            <span class="nav-svg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <span>Thi đấu</span>
+          </button>
+          <button type="button" class="app-nav-item ${dashMode === 'speed' ? 'active' : ''}" data-dash-mode="speed">
+            <span class="nav-svg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            <span>Tốc độ</span>
+          </button>
+          <button type="button" class="app-nav-item" data-act="open-stats">
+            <span class="nav-svg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="9 12 11 14 15 10"/></svg>
+            </span>
+            <span>Chuyên đề</span>
+          </button>
+          <button type="button" class="app-nav-item ${dashMode === 'study' ? 'active' : ''}" data-dash-mode="study">
+            <span class="nav-svg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </span>
+            <span>Tài liệu</span>
+          </button>
+          <button type="button" class="app-nav-item" data-act="open-exams">
+            <span class="nav-svg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+            <span>Thư viện</span>
+          </button>
+        </nav>
       </div>`;
   }
 
@@ -553,7 +836,7 @@
         </div>
         <div class="banner"><small>BÀI THI ĐĂNG KÝ</small><b>${esc(exam.code)}</b></div>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:16px;flex-wrap:wrap">
-          <button class="btn-ghost" data-act="open-exams">Thư viện 32 đề thi</button>
+          <button class="btn-ghost" data-act="open-exams">Thư viện ${EXAMS.length} đề thi</button>
           <button class="btn-ghost" data-act="open-theory">Cẩm nang lý thuyết & Công thức</button>
           <button class="btn-ghost" data-act="open-essays">Ôn nghị luận xã hội</button>
         </div>
@@ -953,7 +1236,7 @@
     });
 
     const doneCount = Object.keys(doneExams).filter(id => id !== MIX_ID).length;
-    const back = S.profile ? '← Về màn hình chuẩn bị thi' : '← Về trang đăng nhập';
+    const back = returnScreen === 'precheck' ? '← Về màn hình chuẩn bị thi' : '← Về trang chủ';
 
     return `
       <div class="page">
@@ -1610,7 +1893,7 @@
   }
 
     function viewEssayGuides() {
-    const back = S.profile ? 'Về kiểm tra trước khi thi' : 'Về trang đăng nhập';
+    const back = returnScreen === 'precheck' ? '← Về kiểm tra trước khi thi' : '← Về trang chủ';
     const M = window.ESSAY_METHODOLOGY || {};
     const themes = window.ESSAY_THEMES || [];
     const guides = window.ESSAY_GUIDES || [];
@@ -2179,9 +2462,51 @@
   // ---------- Sự kiện ----------
   const actions = {
     logout() { leaveLock(); S.profile = null; go('login'); },
-    'open-exams'() { go('exams'); },
+    'open-exams'() { returnScreen = S.screen === 'precheck' ? 'precheck' : 'login'; go('exams'); },
     'open-theory'() { go('theory'); },
-        'open-essays'() { essayTab = 'method'; go('essays'); },
+    'quick-search'() {
+      go('theory');
+      const el = document.getElementById('theory-search');
+      if (el) el.focus();
+    },
+    'open-essays'() { returnScreen = S.screen === 'precheck' ? 'precheck' : 'login'; essayTab = 'method'; go('essays'); },
+    'open-settings'() {
+      modal({
+        title: 'Cài đặt hiển thị & Phòng thi',
+        body: `
+          <div class="settings-modal-list">
+            <div class="settings-row">
+              <div>
+                <b>Cỡ chữ hiển thị</b>
+                <small>Điều chỉnh kích thước chữ & công thức</small>
+              </div>
+              <div class="dash-fs-group" role="group" aria-label="Chỉnh cỡ chữ">
+                <button class="dash-fs-btn" type="button" data-act="fs-down" ${S.fs <= 12 ? 'disabled' : ''}>A−</button>
+                <span class="dash-fs-val" id="modal-fs-val">${S.fs}px</span>
+                <button class="dash-fs-btn" type="button" data-act="fs-up" ${S.fs >= 22 ? 'disabled' : ''}>A+</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <b>Chế độ sáng / tối</b>
+                <small>Bảo vệ mắt khi ôn luyện ban đêm</small>
+              </div>
+              <button class="dash-pill-btn" type="button" data-act="dark">${S.dark ? '☀ Sáng' : '☾ Tối'}</button>
+            </div>
+            <label class="settings-row" style="cursor:pointer">
+              <div>
+                <b>Chế độ phòng thi thật</b>
+                <small>Khóa toàn màn hình & chặn chuyển tab khi thi thử</small>
+              </div>
+              <input type="checkbox" id="modal-lock-opt" ${S.lock ? 'checked' : ''} style="width:18px;height:18px;accent-color:#059669">
+            </label>
+          </div>`,
+        cancelText: 'Đóng',
+        okText: 'Xong',
+        okClass: 'btn-start',
+        onOk: () => {}
+      });
+    },
     'essay-load-prompt'(btn) {
       const promptText = btn.dataset.prompt || '';
       const titleText = btn.dataset.title || 'Đề tự luyện';
@@ -2341,15 +2666,30 @@
       window.print();
     },
     'theory-back'() { go('login'); },
-    'essays-back'() { go(S.profile ? 'precheck' : 'login'); },
-    'exams-back'() { go(S.profile ? 'precheck' : 'login'); },
+    'essays-back'() { go(returnScreen === 'precheck' ? 'precheck' : 'login'); },
+    'exams-back'() { go(returnScreen === 'precheck' ? 'precheck' : 'login'); },
     'open-stats'() { go('stats'); },
     'stats-back'() { go('login'); },
     'p-quit'() { go('login'); },
     'nav-home'() { go('login'); },
     'speed-start'() {
-      const selected = Number(document.getElementById('speed-limit').value);
+      const selEl = document.getElementById('speed-limit');
+      const selected = selEl ? Number(selEl.value) : dashSpeedSec;
       startSpeedPractice([15, 30, 45, 60].includes(selected) ? selected : 30);
+    },
+    'dash-start-topic'() {
+      const sel = document.getElementById('dash-topic-select');
+      const id = (sel && sel.value) || dashTopicId || TOP.order[0];
+      dashTopicId = id;
+      const poolLen = Object.keys(REF).filter(r => REF[r].item.topic === id).length;
+      const refs = pickTopic(id, Math.min(20, poolLen));
+      if (refs.length) startPractice('Chủ đề: ' + topicName(id), refs, id);
+    },
+    'dash-mix-start'() {
+      const prev = practiceQuestionCount;
+      practiceQuestionCount = 20;
+      actions['p-mix']();
+      practiceQuestionCount = prev;
     },
     'speed-check'() {
       const input = document.getElementById('speed-short');
@@ -2474,6 +2814,31 @@
   }, true);
 
   app.addEventListener('click', e => {
+    const dashBtn = e.target.closest('[data-dash-mode]');
+    if (dashBtn) {
+      syncDashInputs();
+      const m = dashBtn.dataset.dashMode;
+      if (['exam', 'speed', 'topic', 'library', 'study'].includes(m)) {
+        dashMode = m;
+        render();
+        const card = document.getElementById('active-mode-card');
+        if (card && window.matchMedia('(max-width: 820px)').matches) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+      return;
+    }
+
+    const speedSecBtn = e.target.closest('[data-speed-sec]');
+    if (speedSecBtn) {
+      const sec = Number(speedSecBtn.dataset.speedSec);
+      if ([15, 30, 45, 60].includes(sec)) {
+        dashSpeedSec = sec;
+        render();
+      }
+      return;
+    }
+
     const act = e.target.closest('[data-act]');
     if (act) { actions[act.dataset.act](act); return; }
 
@@ -2568,7 +2933,12 @@
       S.examId = id;
       if (id === MIX_ID) S.mix = newMix();
       save();
-      go(S.profile ? 'precheck' : 'login');
+      if (returnScreen === 'precheck' && S.profile && S.profile.sbd) {
+        go('precheck');
+      } else {
+        dashMode = 'exam';
+        go('login');
+      }
       return;
     }
 
@@ -2684,7 +3054,24 @@
       save(); showSaved(); refreshQuestion(no);
     }
   });
+  modalRoot.addEventListener('change', e => {
+    if (e.target.id === 'modal-lock-opt') { S.lock = e.target.checked; save(); }
+  });
   app.addEventListener('change', e => {
+    if (e.target.id === 'exam') {
+      S.examId = e.target.value;
+      save();
+      return;
+    }
+    if (e.target.id === 'name') {
+      S.profile = Object.assign({}, S.profile || {}, { name: e.target.value });
+      save();
+      return;
+    }
+    if (e.target.id === 'dash-topic-select') {
+      dashTopicId = e.target.value;
+      return;
+    }
     if (e.target.id === 'practice-size') {
       practiceQuestionCount = e.target.value === 'all' ? 'all' : Number(e.target.value);
       render();
